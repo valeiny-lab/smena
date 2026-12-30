@@ -87,4 +87,11 @@ function queue(t, BY, stop = {}) {
   offers.forEach(push);
   return Q;
 }
-if (typeof module !== 'undefined') module.exports = { look, wishes, sayName, sayMore, queue, nutKey, noteEn, HOUSE, ING, NOTE_EN, CATS };
+// Чай за смену: наличные и карта отдельно. Смена меняется в 6 утра, а не в полночь. tip: undefined = не записали, 0/0 = не оставили.
+const shiftOf = at => new Date(at - 6 * 36e5).toDateString();
+function tipSum(open, closed, now) {
+  const r = { c: 0, k: 0, yes: 0, no: 0 }, add = t => { if (!t.tip) return; r.c += t.tip.c; r.k += t.tip.k; t.tip.c + t.tip.k ? r.yes++ : r.no++; };
+  Object.values(open).forEach(add); closed.filter(x => shiftOf(x.at) === shiftOf(now)).forEach(x => add(x.t));
+  return { ...r, all: r.c + r.k };
+}
+if (typeof module !== 'undefined') module.exports = { tipSum, look, wishes, sayName, sayMore, queue, nutKey, noteEn, HOUSE, ING, NOTE_EN, CATS };
