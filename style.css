@@ -61,3 +61,6 @@ h2{font-size:18px;margin:16px 2px 8px}
 .pk{padding:0 10px 10px 12px;display:flex;flex-wrap:wrap;gap:6px}.pk button{font-size:18px;background:#1d5c8f}.dr{background:var(--bg);border-radius:18px;margin-bottom:6px}.dr .ln{margin:0;background:none}
 #toast{position:fixed;left:8px;right:8px;top:calc(6px + var(--st));max-width:624px;margin:auto;background:var(--ink);color:var(--bg);border-radius:20px;padding:6px 6px 6px 14px;display:none;align-items:center;gap:6px;z-index:9;font-weight:700;line-height:1.1}#toast.o{display:flex}#toast span{flex:1}#toast button{background:#ded6c3;color:var(--bg);padding:6px 11px;font-size:17px}#toast .wi{background:var(--go);color:var(--goi)}
 label.sw{display:flex;align-items:center;gap:12px;min-height:56px}label.sw input[type=checkbox]{width:32px;height:32px;min-height:0;accent-color:var(--go);flex:none}
+
+.lvq{display:block;font-size:22px;line-height:1.2;font-weight:700;margin-top:6px}.say{flex-wrap:wrap}.say>span:first-child{flex:1;min-width:0}.say>.lvq{flex:0 0 100%;margin-top:0}
+.card>.fill{flex:1 0 auto;min-height:auto}.card>.no{flex:none;position:sticky;bottom:0;box-shadow:0 0 0 8px var(--bg)}[data-big] .say .fig{width:70px}[data-big] .say{font-size:25px}

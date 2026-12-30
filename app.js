@@ -111,6 +111,8 @@ function billTab() {
   <label class="sw"><input type="checkbox" id="svc" ${svcOn(t) ? 'checked' : ''}><span>Сервис ${S.pct} %${b.svc ? ' · ' + eur(b.svc) : ''}</span></label>
   <button data-a="copybill" style="width:100%">Скопировать счёт текстом</button>`;
 }
+// Латышская фраза под вопросом гостю, если сам вопрос показан на другом языке
+const lvHelp = lv => S.say === 'lv' ? '' : `<span class="lvq" lang="lv">${E(lv)}</span>`;
 const news = () => T().lines.filter(l => l.st === 'new');
 const Q = () => queue(T(), BY, S.stop);
 // --- шаг «Спросить»: один вопрос на экран
@@ -123,14 +125,14 @@ function askTab() {
     ? `<div class="fill">${[...Array(t.n).keys()].map(i => `<button class="op" style="--k:${COL[i % 10]};color:#10211a" data-a="guest" data-v="${i + 1}">Гость ${i + 1}<small>${E([t.al[i + 1] && 'аллергия: ' + t.al[i + 1], t.wish[i + 1]].filter(Boolean).join(', ') || 'записать')}</small></button>`).join('')}<button class="op" data-a="guest" data-v="0">Весь стол<small>${E(t.wish[0] || 'записать')}</small></button></div>`
     : q.kind === 'opt' ? `<div class="fill ${OPTS[l.opt].l.length > 8 ? 'c3' : OPTS[l.opt].l.length < 6 ? 'c1' : ''}">${optBtns(l, 'aopt')}</div>`
     : `<div class="fill c1">${q.c.map((c, i) => { const [a, b] = chTxt(c); return `<button class="op" style="--k:${c.t === 'item' ? look(BY[c.id].cat).k : c.t === 'house' ? '#5346a5' : '#1d5c8f'}" data-a="yes" data-v="${i}">${E(a)}${b ? `<small>${E(b)}</small>` : ''}</button>`; }).join('')}</div>`;
-  return `<div class="card"><div class="say" style="${col(q.seat)}"><span><small>${q.seat ? 'Гость ' + q.seat + (t.tags[q.seat] ? ', ' + E(t.tags[q.seat]) : '') : 'Весь стол'}${q.adult ? ' · только 18+' : ''}</small>${E(q[S.say])}</span>${l ? fig(lk(l).i) : ''}</div>${body}<button class="no" ${q.kind === 'all' ? 'style="background:#1f6b3a"' : ''} data-a="nope">${q.kind === 'all' ? 'Записал, дальше' : q.kind === 'opt' ? 'Спрошу позже' : 'Нет, спасибо'}</button></div>`;
+  return `<div class="card"><div class="say" style="${col(q.seat)}"><span><small>${q.seat ? 'Гость ' + q.seat + (t.tags[q.seat] ? ', ' + E(t.tags[q.seat]) : '') : 'Весь стол'}${q.adult ? ' · только 18+' : ''}</small>${E(q[S.say])}</span>${l ? fig(lk(l).i) : ''}${lvHelp(q.lv)}</div>${body}<button class="no" ${q.kind === 'all' ? 'style="background:#1f6b3a"' : ''} data-a="nope">${q.kind === 'all' ? 'Записал, дальше' : q.kind === 'opt' ? 'Спрошу позже' : 'Нет, спасибо'}</button></div>`;
 }
 // --- шаг «Зачитать»: один гость на экран
 const readSeats = () => { const t = T(), L = news(); return [...Array(t.n).keys()].map(i => i + 1).concat(0).filter(s => L.some(l => l.seat === s)); };
 function readTab() {
   const t = T(), R = readSeats(); if (!R.length) return '<div class="em">Новых позиций нет, зачитывать нечего.</div>'; ui.rd = Math.min(ui.rd, R.length - 1);
   const s = R[ui.rd], g = S.say, w = (ru, lv, en) => ({ ru, lv, en })[g], L = news().filter(l => l.seat === s);
-  return `<div class="card"><div class="rd" style="${col(s)}"><span class="fr">${s ? w('Гость', 'Viesis', 'Guest') + ' ' + s + (t.tags[s] ? ', ' + E(t.tags[s]) : '') + w(', вам:', ', jums:', ', for you:') : w('На всех, в центр стола:', 'Visiem, galda vidū:', 'To share:')}</span>${L.map(l => `<button data-a="line" data-v="${l.id}">${l.q > 1 ? l.q + ' × ' : ''}${E(sayName(l, BY, S.say))}${sayMore(l, S.say) ? `<small>${E(sayMore(l, S.say))}</small>` : ''}${missing(l) ? `<small>⚠ ${E(missing(l).t)}: спроси</small>` : ''}</button>`).join('')}${t.al[s] ? `<p>${w('Аллергия', 'Alerģija', 'Allergy')}: ${E(w(t.al[s], algLv(t.al[s]), algEn(t.al[s])))}</p>` : ''}${t.wish[s] ? `<p>${E(w(t.wish[s], noteLv(t.wish[s]), noteEn(t.wish[s])))}</p>` : ''}<p class="fr">${w('Всё верно?', 'Vai viss pareizi?', 'Is that right?')}</p></div></div>`;
+  return `<div class="card"><div class="rd" style="${col(s)}"><span class="fr">${s ? w('Гость', 'Viesis', 'Guest') + ' ' + s + (t.tags[s] ? ', ' + E(t.tags[s]) : '') + w(', вам:', ', jums:', ', for you:') : w('На всех, в центр стола:', 'Visiem, galda vidū:', 'To share:')}</span>${L.map(l => `<button data-a="line" data-v="${l.id}">${l.q > 1 ? l.q + ' × ' : ''}${E(sayName(l, BY, S.say))}${sayMore(l, S.say) ? `<small>${E(sayMore(l, S.say))}</small>` : ''}${missing(l) ? `<small>⚠ ${E(missing(l).t)}: спроси</small>` : ''}</button>`).join('')}${t.al[s] ? `<p>${w('Аллергия', 'Alerģija', 'Allergy')}: ${E(w(t.al[s], algLv(t.al[s]), algEn(t.al[s])))}</p>` : ''}${t.wish[s] ? `<p>${E(w(t.wish[s], noteLv(t.wish[s]), noteEn(t.wish[s])))}</p>` : ''}<p class="fr">${w('Всё верно?', 'Vai viss pareizi?', 'Is that right?')}${lvHelp('Vai viss pareizi?')}</p></div></div>`;
 }
 // --- шаг «Касса»: крупный список, нажал = вбил
 function agg() {
@@ -263,7 +265,7 @@ const A = {
   open(k) { if (S.open[k]) { go(k); if (S.open[k].lines.length) ui.tab = 'order'; return render(); }
     sheet(`Стол ${k}: сколько гостей?`, `<div class="nums">${Array.from({ length: 12 }, (_, i) => `<button style="${col(i + 1)}" data-a="new" data-v="${i + 1}">${i + 1}</button>`).join('')}</div><p>Больше двенадцати добавишь кнопкой «+» у стола.</p>`, '', { k }); },
   new(n) { const k = sh.k; shut(); S.open[k] = newT(+n); go(k); ui.grp = 'b'; ui.cat = null; save(); render(); },
-  tab(v) { goTab(v); render(); }, more() { goTab('menu'); ui.cat = null; render(); }, sweet() { goTab('menu'); ui.grp = 'k'; ui.cat = cats().find(c => /десерт/i.test(c)) || null; ui.seat = 0; render(); },
+  tab(v) { goTab(v); render(); }, more() { goTab('menu'); ui.cat = null; render(); }, sweet() { goTab('menu'); ui.grp = 'k'; ui.cat = cats().find(c => /десерт/i.test(c)) || null; ui.seat = 0; render(); toast('Vai vēlaties desertu?'); },
   guest(s) { guestSheet(+s); }, gwish(v) { const s = sh.guest, w = T().wish, a = (w[s] || '').split(', ').filter(Boolean); w[s] = (a.includes(v) ? a.filter(x => x !== v) : [...a, v]).join(', '); save(); render(); guestSheet(s); },
   nope() { const q = Q()[0]; T().asked[q.key] = 1; save(); render(); },
   aopt(o) { const q = Q()[0]; T().lines.find(l => l.id === q.line).o = o; buzz(); save(); render(); },
