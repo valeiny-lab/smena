@@ -66,3 +66,4 @@ label.sw{display:flex;align-items:center;gap:12px;min-height:56px}label.sw input
 .card>.fill{flex:1 0 auto;min-height:auto}.card>.no{flex:none;position:sticky;bottom:0;box-shadow:0 0 0 8px var(--bg)}[data-big] .say .fig{width:70px}[data-big] .say{font-size:25px}
 .tips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.tips button{min-height:78px;font-size:25px;font-weight:750;background:#1f6b3a;color:#fff}.ways>button{flex:1}
 .cl{flex-wrap:wrap;padding-bottom:6px}.cl .m{min-width:min(170px,100%)}[data-big] .cl .m{flex-basis:100%!important}
+.seat.gone{opacity:.35;text-decoration:line-through}

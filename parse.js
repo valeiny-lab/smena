@@ -39,9 +39,10 @@ function near(a, b) {
 }
 
 const STOP = new Set('с со и а на в во к по еще ещё пожалуйста будет будут хочет хотят берет берёт возьмет возьмёт дайте дай мне нам ему ей им тоже потом затем плюс соус соусом прожарка прожарки степень порция порции порцию штука штуки штук стакан бокал бокала бутылка бутылку бутылки кружка кружку кружки раз он она это the a an and with of for un ar'.split(' '));
-const NUM = { один:1,одна:1,одно:1,одну:1,одного:1,два:2,две:2,двух:2,пара:2,пару:2,три:3,трех:3,трёх:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,one:1,two:2,three:3,four:4,five:5,six:6,viens:1,divi:2,divas:2,trīs:3,četri:4 };
+const NUM = { один:1,одна:1,одно:1,одну:1,одного:1,два:2,две:2,двух:2,пара:2,пару:2,три:3,трех:3,трёх:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,семнадцать:17,восемнадцать:18,девятнадцать:19,двадцать:20,one:1,two:2,three:3,four:4,five:5,six:6,viens:1,divi:2,divas:2,trīs:3,četri:4 };
 const CREW = { двое:2,трое:3,четверо:4,пятеро:5,шестеро:6,семеро:7,восьмеро:8,двоих:2,троих:3,четверых:4 };
-const ORD = [/^(перв|first$|pirm)/, /^(втор|second$|otr)/, /^(трет|third$|treš)/, /^(четв[её]рт|fourth$|ceturt)/, /^(пят[^ьеи]|fifth$|piekt)/, /^(шест[^ьие]|sixth$)/, /^(седьм|seventh$)/, /^(восьм[^иье]|eighth$)/, /^(девят[^ьие])/, /^(десят[^ьие])/];
+const ORD = [/^(перв|first$|pirm)/, /^(втор|second$|otr)/, /^(трет|third$|treš)/, /^(четв[её]рт|fourth$|ceturt)/, /^(пят[^ьеи]|fifth$|piekt)/, /^(шест[^ьие]|sixth$)/, /^(седьм|seventh$)/, /^(восьм[^иье]|eighth$)/, /^(девят[^ьие])/, /^(десят[^ьие])/, ...['один', 'две', 'три', 'четыр', 'пят', 'шест', 'сем', 'восем', 'девят'].map(x => new RegExp('^' + x + 'надцат[^ьи]')), /^двадцат[^ьи]/];
+const ALW = [[/^орех|^орешк/, 'орехи'], [/^арахис/, 'арахис'], [/^молок|^молоч|^лактоз/, 'молоко'], [/^глют/, 'глютен'], [/^яйц|^яиц/, 'яйца'], [/^рыб/, 'рыба'], [/^морепр/, 'морепродукты'], [/^мед$/, 'мёд']];
 const numOf = w => /^\d{1,2}$/.test(w) ? +w : NUM[w] || 0;
 const ordOf = w => { const m = w.match(/^(\d{1,2})-?(й|я|е|му|ый|ой|го|ому|ая)$/); if (m) return +m[1]; return ORD.findIndex(r => r.test(w)) + 1; };
 
@@ -98,9 +99,10 @@ function bestLabel(T, i, labels, ix) {
   return best;
 }
 
-// → {table, guests, lines:[{seats:[n]|'each'|0, qty, cands:[item], v, o, note}], unknown:[]}
+// al: [{seat: n | 0 = не ясно у кого, what}], аллергия относится к гостю, а не к блюду
+// → {table, guests, al, lines:[{seats:[n]|'each'|0, qty, cands:[item], v, o, note}], unknown:[]}
 function parseOrder(text, ix, OPTS, seat = 0) {
-  const T = tokenize(text), R = { table: null, guests: null, lines: [], unknown: [] };
+  const T = tokenize(text), R = { table: null, guests: null, lines: [], al: [], unknown: [] };
   let cur = seat || 0, fresh = false, qty = 0, size = null, note = '', last = null, clause = null;
   const setSize = (l, z) => {
     const it = l.cands[0], n = it.vs.length; if (l.v != null || n < 2) return false;
@@ -108,6 +110,10 @@ function parseOrder(text, ix, OPTS, seat = 0) {
     if (i < 0 || (/^m/.test(z) && !/^\d/.test(it.vs[0][0]))) return false; l.v = i; return true;
   };
   const flush = () => { if (qty && last && !last.q) { last.qty = qty; last.q = 1; } qty = 0; };
+  // «два бургера, один без лука»: пожелание только одной порции
+  const addNote = s => { let L = clause || last; if (!L) { note = s; return; }
+    if (qty && L.q && L.qty > qty) { L.qty -= qty; L = last = clause = { ...L, qty, q: 1 }; R.lines.push(L); qty = 0; }
+    L.note = L.note ? L.note + ', ' + s : s; };
   const seatTo = (s, join) => { flush(); size = null; if (join && fresh && Array.isArray(cur) && Array.isArray(s)) cur = [...new Set([...cur, ...s])]; else cur = s; fresh = true; last = clause = null; };
   for (let i = 0; i < T.length;) {
     const t = T[i];
@@ -120,6 +126,7 @@ function parseOrder(text, ix, OPTS, seat = 0) {
     if (tb.test(nx.w || '') && ordOf(w)) { R.table = ordOf(w); i += 2; continue; }
     if (CREW[w]) { R.guests = CREW[w]; i++; continue; }
     if (numOf(w) && /^(гост(я|ей|ями)|человека?|персон[аы]?|людей|guests|people)$/.test(nx.w || '')) { R.guests = numOf(w); i += 2; continue; }
+    if (w === 'один' && nx.w === 'гость') { R.guests = 1; i += 2; continue; }
     // кому
     if (/^(общ(ее|ий|ая|ие|ак)|посередине|поделить|shared)$/.test(w)) { seatTo(0); i++; continue; }
     if (w === 'на' && /^(всех|стол|компанию|центр)$/.test(nx.w || '')) { seatTo(0); i += 2; continue; }
@@ -129,12 +136,24 @@ function parseOrder(text, ix, OPTS, seat = 0) {
     const od = ordOf(w); if (od) { seatTo([od], 1); i++; continue; }
     // "1 и 3 по мохито", "первому и 2"
     if (numOf(w) && nx.w === 'и' && n2.w && numOf(n2.w) && (T[i + 3] || {}).w === 'по') { seatTo([numOf(w), numOf(n2.w)]); i += 4; continue; }
+    // аллергия: «у второго аллергия на орехи и молоко», «аллергия на рыбу у третьего»
+    if (/^аллерги/.test(w)) {
+      const what = []; let j = i + 1; if ((T[j] || {}).w === 'на') j++;
+      while (T[j] && T[j].w && !ordOf(T[j].w)) { const x = T[j].w, k = ALW.find(a => a[0].test(x)); if (k) what.push(k[1]); else if (!what.length && !T[j].stop) what.push(x); else if (x !== 'и' || !ALW.some(a => a[0].test((T[j + 1] || {}).w || ''))) break; j++; }
+      let s = cur; const u = T[j] || {}, g = T[j + 1] || {}, g2 = T[j + 2] || {};
+      if (u.w === 'у' && g.w && ordOf(g.w)) { s = [ordOf(g.w)]; j += 2; } else if (u.w === 'у' && /^гост/.test(g.w || '') && g2.w && (numOf(g2.w) || ordOf(g2.w))) { s = [numOf(g2.w) || ordOf(g2.w)]; j += 3; }
+      (Array.isArray(s) ? s : [s === 'each' ? 0 : s]).forEach(n => R.al.push({ seat: n, what: what.join(', ') || 'уточнить' })); fresh = false; i = j; continue; }
+    // «второй то же самое»
+    if ((w === 'то' && nx.w === 'же') || (/^(тоже|также|так)$/.test(w) && nx.w === 'самое')) {
+      flush(); const p = [...R.lines].reverse().find(l => l.seats !== cur), c = p ? R.lines.filter(l => l.seats === p.seats) : [];
+      if (c.length) { c.forEach(l => R.lines.push({ ...l, seats: cur, q: 1 })); last = R.lines.at(-1); clause = null; fresh = false; i += w === 'то' && n2.w === 'самое' ? 3 : 2; continue; } }
     // комментарий
+    if (/^(лимон(ом|чиком)|льдом)$/.test(w) && /^со?$/.test((T[i - 1] || {}).w || '') && (clause || last) && !bestItem(T, i, ix)) { addNote(w === 'льдом' ? 'со льдом' : 'с лимоном'); i++; continue; }
     if (/^(без|безо|не)$/.test(w) && nx.w && !(clause && clause.cands[0].opt && clause.o == null && bestLabel(T, i, OPTS[clause.cands[0].opt].l, ix))) {
-      const s = w + ' ' + nx.w; const L = clause || last; if (L) L.note = L.note ? L.note + ', ' + s : s; else note = s; i += 2; continue; }
-    if (/^(аллерги|отдельн|побольше|поменьше|поостр|неостр|остр(о|ый|ое|ее)$|горяч(ее|ий)$)/.test(w)) {
+      addNote(w + ' ' + nx.w); i += 2; continue; }
+    if (/^(отдельн|побольше|поменьше|поостр|неостр|остр(о|ый|ое|ее)$|горяч(ее|ий)$)/.test(w)) {
       const hit = bestItem(T, i, ix);
-      if (!hit) { let s = w; i++; if (/^аллерг/.test(w)) while (T[i] && T[i].w && s.split(' ').length < 3 && !ordOf(T[i].w)) s += ' ' + T[i++].w; const L = clause || last; if (L) L.note = L.note ? L.note + ', ' + s : s; else note = s; continue; }
+      if (!hit) { addNote(w); i++; continue; }
     }
     // позиция или уточнение к предыдущей
     const hit = t.stop && w !== 'соус' ? null : bestItem(T, i, ix);
@@ -144,6 +163,8 @@ function parseOrder(text, ix, OPTS, seat = 0) {
       if (it.opt && clause.o == null) { const j = w === 'соус' ? i + 1 : i, m = bestLabel(T, j, OPTS[it.opt].l, ix); if (m && (!hit || hit.len <= m.len + (j - i))) { clause.o = OPTS[it.opt].l[m.li]; i = m.n; continue; } }
     }
     if (hit) {
+      // «стейк филе миньон»: общее слово и сразу точное название
+      if (clause && clause.cands.length > 1 && hit.hits.every(h => clause.cands.includes(h.it)) && hit.hits.length < clause.cands.length) { const p = R.lines.pop(); if (!qty && p.q) qty = p.qty; }
       last = clause = { seats: cur, qty: qty || 1, q: qty ? 1 : 0, cands: hit.hits.map(h => h.it), v: null, o: hit.hits.length === 1 ? hit.hits[0].o || null : null, note };
       if (size && setSize(last, size)) size = null;
       qty = 0; note = ''; fresh = false; R.lines.push(last); i = hit.n; continue;
