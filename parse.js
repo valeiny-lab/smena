@@ -42,19 +42,21 @@ const STOP = new Set('с со и а на в во к по еще ещё пожа�
 const NUM = { один:1,одна:1,одно:1,одну:1,одного:1,два:2,две:2,двух:2,пара:2,пару:2,три:3,трех:3,трёх:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,семнадцать:17,восемнадцать:18,девятнадцать:19,двадцать:20,one:1,two:2,three:3,four:4,five:5,six:6,viens:1,divi:2,divas:2,trīs:3,četri:4 };
 const CREW = { двое:2,трое:3,четверо:4,пятеро:5,шестеро:6,семеро:7,восьмеро:8,двоих:2,троих:3,четверых:4 };
 const ORD = [/^(перв|first$|pirm)/, /^(втор|second$|otr)/, /^(трет|third$|treš)/, /^(четв[её]рт|fourth$|ceturt)/, /^(пят[^ьеи]|fifth$|piekt)/, /^(шест[^ьие]|sixth$)/, /^(седьм|seventh$)/, /^(восьм[^иье]|eighth$)/, /^(девят[^ьие])/, /^(десят[^ьие])/, ...['один', 'две', 'три', 'четыр', 'пят', 'шест', 'сем', 'восем', 'девят'].map(x => new RegExp('^' + x + 'надцат[^ьи]')), /^двадцат[^ьи]/];
-const ALW = [[/^орех|^орешк/, 'орехи'], [/^арахис/, 'арахис'], [/^молок|^молоч|^лактоз/, 'молоко'], [/^глют/, 'глютен'], [/^яйц|^яиц/, 'яйца'], [/^рыб/, 'рыба'], [/^морепр/, 'морепродукты'], [/^мед$/, 'мёд']];
+const ALW = [[/^орех|^орешк/, 'орехи'], [/^арахис/, 'арахис'], [/^молок|^молоч|^лактоз/, 'молоко'], [/^глют/, 'глютен'], [/^яйц|^яиц/, 'яйца'], [/^рыб/, 'рыба'], [/^морепр/, 'морепродукты'], [/^мед$/, 'мёд'], [/^со(я|ю|и)$/, 'соя'], [/^сельдер/, 'сельдерей'], [/^горчиц/, 'горчица'], [/^кунжут/, 'кунжут'], [/^сульфит/, 'сульфиты']];
 const numOf = w => /^\d{1,2}$/.test(w) ? +w : NUM[w] || 0;
 const ordOf = w => { const m = w.match(/^(\d{1,2})-?(й|я|е|му|ый|ой|го|ому|ая)$/); if (m) return +m[1]; return ORD.findIndex(r => r.test(w)) + 1; };
 
 function tokenize(s) {
   s = ' ' + s.toLowerCase().replace(/ё/g, 'е') + ' ';
-  s = s.replace(/(^|[^\d])0[.,]?([35])(?=\D)(\s*(л|литра|l)(?=[\s,.]))?/g, '$1 §0,$2 ')
+  s = s.replace(/(^|[^\d])0[.,]?(33|75|15|5|3)(?=\D)(\s*(л|литра|l)(?=[\s,.]))?/g, '$1 §0,$2 ')
+    .replace(/ноль\s*(целых\s*)?(тридцать три|33)(?![а-я\d])/g, ' §0,33 ').replace(/ноль\s*(целых\s*)?(семьдесят пять|75)(?![а-я\d])/g, ' §0,75 ')
+    .replace(/(^|\s)бокал(а|ов|у|ом|ы|чик|чика)?(?=[\s,.])/g, ' §Glass ').replace(/(^|\s)бутыл(ка|ки|ку|кой|ок|очка|очку)(?=[\s,.])/g, ' §Bottle ')
     .replace(/ноль\s*(целых\s*)?(пять|5)(?![а-я])/g, ' §0,5 ').replace(/ноль\s*(целых\s*)?(три|3)(?![а-я])/g, ' §0,3 ')
     .replace(/пол[\s-]?литр[а-я]*/g, ' §0,5 ')
     .replace(/(три|трех|3)([.,]0)?\s*(литр[а-я]*|л(?=[\s,.]))/g, ' §3,0 ').replace(/(пять|пяти|5)([.,]0)?\s*(литр[а-я]*|л(?=[\s,.]))/g, ' §5,0 ')
     .replace(/((один|1)([.,]0)?\s*)?(литров[а-я]*|литр(?![а-я]))/g, ' §1,0 ')
     .replace(/(^|\s)(больш(ой|ое|ая|ую|ого|их|ие))(?=[\s,.])/g, ' §max ').replace(/(^|\s)(маленьк(ий|ое|ая|ую|ого|их|ие))(?=[\s,.])/g, ' §min ');
-  return (s.match(/§(max|min|\d,\d)|\d+-(?:й|я|е|му|ый|ой|го|ому|ая)(?![а-я])|[\p{L}\d&]+|[,.;:\n!?]/gu) || [])
+  return (s.match(/§(max|min|Glass|Bottle|\d,\d+)|\d+-(?:й|я|е|му|ый|ой|го|ому|ая)(?![а-я])|[\p{L}\d&]+|[,.;:\n!?]/gu) || [])
     .map(w => /^[,.;:\n!?]$/.test(w) ? { sep: 1 } : w[0] === '§' ? { size: w.slice(1) } : { w, k: key(w), stop: STOP.has(w) });
 }
 const words = s => tokenize(s).filter(t => !t.sep && !t.stop && t.k).map(t => t.k);
@@ -105,8 +107,9 @@ function parseOrder(text, ix, OPTS, seat = 0) {
   const T = tokenize(text), R = { table: null, guests: null, lines: [], al: [], unknown: [] };
   let cur = seat || 0, fresh = false, qty = 0, size = null, note = '', last = null, clause = null;
   const setSize = (l, z) => {
-    const it = l.cands[0], n = it.vs.length; if (l.v != null || n < 2) return false;
-    const i = z === 'max' ? n - 1 : z === 'min' ? 0 : it.vs.findIndex(v => v[0] === z);
+    // «бутылка поретти»: у того же пива есть отдельная бутылочная позиция
+    const it = l.cands[0], n = it.vs.length, bot = z === 'Bottle' && l.cands.length === 1 && ix.al.find(a => a.it.n === it.n + ' bottle'); if (bot) { l.cands = [bot.it]; l.v = 0; return true; } if (l.v != null || n < 2) return false;
+    const i = z === 'max' ? n - 1 : z === 'min' ? 0 : it.vs.findIndex(v => v[0] === (v[0] === 'Glass' || v[0] === 'Bottle' ? { '0,15': 'Glass', '0,75': 'Bottle' }[z] || z : z === '0,3' ? '0,33' : z));
     if (i < 0 || (/^m/.test(z) && !/^\d/.test(it.vs[0][0]))) return false; l.v = i; return true;
   };
   const flush = () => { if (qty && last && !last.q) { last.qty = qty; last.q = 1; } qty = 0; };
@@ -149,7 +152,7 @@ function parseOrder(text, ix, OPTS, seat = 0) {
       if (c.length) { c.forEach(l => R.lines.push({ ...l, seats: cur, q: 1 })); last = R.lines.at(-1); clause = null; fresh = false; i += w === 'то' && n2.w === 'самое' ? 3 : 2; continue; } }
     // комментарий
     if (/^(лимон(ом|чиком)|льдом)$/.test(w) && /^со?$/.test((T[i - 1] || {}).w || '') && (clause || last) && !bestItem(T, i, ix)) { addNote(w === 'льдом' ? 'со льдом' : 'с лимоном'); i++; continue; }
-    if (/^(без|безо|не)$/.test(w) && nx.w && !(clause && clause.cands[0].opt && clause.o == null && bestLabel(T, i, OPTS[clause.cands[0].opt].l, ix))) {
+    if (/^(без|безо|не)$/.test(w) && nx.w && !(clause && clause.cands[0].opt && clause.o == null && bestLabel(T, i, OPTS[clause.cands[0].opt].l, ix)) && !(clause && clause.v == null && clause.cands[0].vs.length > 1 && bestLabel(T, i, clause.cands[0].vs.map(v => v[0]), ix))) {
       addNote(w + ' ' + nx.w); i += 2; continue; }
     if (/^(отдельн|побольше|поменьше|поостр|неостр|остр(о|ый|ое|ее)$|горяч(ее|ий)$)/.test(w)) {
       const hit = bestItem(T, i, ix);
@@ -166,7 +169,7 @@ function parseOrder(text, ix, OPTS, seat = 0) {
       // «стейк филе миньон»: общее слово и сразу точное название
       if (clause && clause.cands.length > 1 && hit.hits.every(h => clause.cands.includes(h.it)) && hit.hits.length < clause.cands.length) { const p = R.lines.pop(); if (!qty && p.q) qty = p.qty; }
       last = clause = { seats: cur, qty: qty || 1, q: qty ? 1 : 0, cands: hit.hits.map(h => h.it), v: null, o: hit.hits.length === 1 ? hit.hits[0].o || null : null, note };
-      if (size && setSize(last, size)) size = null;
+      if (size) setSize(last, size); size = null;
       qty = 0; note = ''; fresh = false; R.lines.push(last); i = hit.n; continue;
     }
     const n = numOf(w); if (n) { flush(); qty = n; i++; continue; }
