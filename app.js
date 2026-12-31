@@ -8,12 +8,12 @@ const P = { back:'M15 5l-7 7 7 7', plus:'M12 5v14M5 12h14', x:'M6 6l12 12M18 6L6
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
 // ---------- данные ----------
-const KEY = 'smena1';
-const DEF = { open: {}, closed: [], tables: Array.from({ length: 20 }, (_, i) => String(i + 1)), menus: ['queens'], custom: '', stop: {}, use: {}, pct: 10, min: 9, z: 1, house: {}, say: 'ru', lang: 'ru-RU', id: 1 };
+const KEY = PLACE.key;
+const DEF = { open: {}, closed: [], tables: Array.from({ length: 20 }, (_, i) => String(i + 1)), menus: [PLACE.menu], custom: '', stop: {}, use: {}, pct: 10, min: PLACE.min, z: 1, house: {}, say: 'ru', lang: 'ru-RU', id: 1 };
 let S = { ...DEF }, saveOk = true;
 try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const fix = t => { t.wish ??= {}; t.asked ??= {}; t.off ??= {}; return t; }; // Меню сменилось 31.12: сервис 10 % теперь с девяти гостей, старые списки опций убраны
-if (S.mv !== 2) { S.mv = 2; S.menus = ['queens']; S.min = 9; S.pct = 10; S.stop = {}; S.use = {}; Object.values(S.open).forEach(t => t.lines.forEach(l => { if (l.opt && !OPTS[l.opt]) l.opt = null; })); }
+if (S.mv !== 2) { S.mv = 2; S.menus = [PLACE.menu]; S.min = PLACE.min; S.pct = 10; S.stop = {}; S.use = {}; Object.values(S.open).forEach(t => t.lines.forEach(l => { if (l.opt && !OPTS[l.opt]) l.opt = null; })); }
 Object.values(S.open).forEach(fix); S.closed.forEach(c => fix(c.t));
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch { if (saveOk) setTimeout(() => toast('Память телефона недоступна: заказ не сохранится'), 0); saveOk = false; } };
 let ITEMS = [], IX, BY = {};
@@ -71,7 +71,7 @@ const lk = l => look(BY[l.it]?.cat || (l.k === 'b' ? 'коктейл' : ''));
 function floor() {
   const open = Object.keys(S.open), run = open.flatMap(k => S.open[k].lines.filter(l => l.st === 'sent').map(l => ({ l, k }))).sort((a, b) => a.l.s - b.l.s);
   const list = ui.f === 'open' ? S.tables.filter(k => S.open[k]) : S.tables;
-  return `<div class="top"><h1>Смена<small>${open.length ? pl(open.length, 'открытый стол', 'открытых стола', 'открытых столов') : 'Все столы свободны'}${tips().all ? ' · чай ' + eur(tips().all) : ''}</small></h1><button class="ic" data-a="settings" aria-label="Настройки">${ic('gear')}</button></div>
+  return `<div class="top"><h1>${E(PLACE.title)}<small>${open.length ? pl(open.length, 'открытый стол', 'открытых стола', 'открытых столов') : 'Все столы свободны'}${tips().all ? ' · чай ' + eur(tips().all) : ''}</small></h1><button class="ic" data-a="settings" aria-label="Настройки">${ic('gear')}</button></div>
   <div class="seg">${[['all', 'Все'], ['open', 'Мои'], ['run', 'Нести' + (run.length ? ' · ' + run.length : '')]].map(([k, n]) => `<button data-a="f" data-v="${k}" class="${ui.f === k ? 'on' : ''}">${n}</button>`).join('')}</div>
   <div class="body" data-k="floor">${ui.f === 'run' ? run.map(({ l, k }) => `<div class="ln"><button class="m" data-a="open" data-v="${E(k)}"><b>Стол ${E(k)}, ${who(l.seat)}</b><em>${l.q}× ${E(l.n)}${desc(l) ? ' · ' + E(desc(l)) : ''} · ${Math.floor((Date.now() - l.s) / 6e4)} мин</em></button><button class="ck go" data-a="served" data-v="${l.id}" data-t="${E(k)}">Отнёс</button></div>`).join('') || '<div class="em">Нести пока нечего. Здесь появится всё, что уже пробито в кассу.</div>'
   : `<div class="tabs">${list.map(k => { const t = S.open[k]; if (!t) return `<button class="tb" data-a="open" data-v="${E(k)}"><b>${E(k)}</b><span>Свободен</span></button>`;
@@ -82,7 +82,7 @@ const seatStrip = () => { const t = T(), n = s => t.lines.filter(l => l.seat ===
   return `<div class="seats" data-k="seats" style="${col(+ui.seat || 0)}"><button class="seat w ${ui.seat === 0 ? 'on' : ''}" data-a="seat" data-v="0">Стол${n(0) ? `<i>${n(0)}</i>` : ''}</button>${Array.from({ length: t.n }, (_, i) => i + 1).map(s => `<button class="seat ${ui.seat === s ? 'on' : ''} ${t.off[s] ? 'gone' : ''}" style="${col(s)}" data-a="seat" data-v="${s}" aria-label="Гость ${s}">${s}${t.al[s] || t.wish[s] ? '!' : ''}${t.tags[s] ? `<i>${E(t.tags[s])}</i>` : n(s) ? `<i>${n(s)}</i>` : ''}</button>`).join('')}<button class="seat w ${ui.seat === 'each' ? 'on' : ''}" data-a="seat" data-v="each">Каждому</button><button class="seat w" data-a="addg" aria-label="Добавить гостя">+</button></div>`; };
 const inSeat = id => T().lines.filter(l => l.it === id && l.st === 'new' && (ui.seat === 'each' || l.seat === ui.seat)).reduce((a, l) => a + l.q, 0);
 const card = i => { const q = inSeat(i.id), st = S.stop[i.id], one = i.vs.length < 2;
-  return `<div class="it ${st ? 'stop' : ''}" style="--k:${look(i.cat).k}"><button data-a="add" data-v="${E(i.id)}" data-n="${one ? 0 : -1}"><b>${E(i.n)}</b>${i.ru ? `<em>${E(i.ru)}</em>` : ''}${nutBadge(i)}${one ? `<span class="pr">${st ? 'Стоп' : eur(i.vs[0][1])}</span>` : ''}</button><button class="inf" data-a="info" data-v="${E(i.id)}" ${q ? 'data-q' : ''} aria-label="О блюде">${q ? `<u>${q}</u>` : ic('info')}</button>${one ? '' : `<div class="vs ${/^\d/.test(i.vs[0][0]) ? "" : "w"}">${i.vs.map((v, k) => `<button data-a="add" data-v="${E(i.id)}" data-n="${k}"><b>${E(SYN[v[0]] ? cap(ruOf(v[0])) : v[0])}</b>${eur(v[1])}</button>`).join('')}</div>`}</div>`; };
+  return `<div class="it ${st ? 'stop' : ''}" style="--k:${look(i.cat).k}"><button data-a="add" data-v="${E(i.id)}" data-n="${one ? 0 : -1}"><b>${E(i.n)}</b>${i.ru ? `<em>${E(i.ru)}</em>` : ''}${nutBadge(i)}${one ? `<span class="pr">${st ? 'Стоп' : eur(i.vs[0][1])}</span>` : ''}</button><button class="inf" data-a="info" data-v="${E(i.id)}" ${q ? 'data-q' : ''} aria-label="О блюде">${q ? `<u>${q}</u>` : ic('info')}</button>${one ? '' : `<div class="vs ${/^[\d,]+$/.test(i.vs[0][0]) ? "" : "w"}">${i.vs.map((v, k) => `<button data-a="add" data-v="${E(i.id)}" data-n="${k}"><b>${E(SYN[v[0]] ? cap(ruOf(v[0])) : v[0])}</b>${eur(v[1])}</button>`).join('')}</div>`}</div>`; };
 const top12 = () => ITEMS.filter(i => S.use[i.id]).sort((a, b) => S.use[b.id] - S.use[a.id]).slice(0, 12);
 const nutBadge = i => { const n = nutsOf(i); return n ? `<span class="nut ${n[0]}">${n[0] === 'yes' ? 'Орехи' : 'Орехи?'}</span>` : ''; };
 const nutLine = l => { const n = nutsOf(BY[l.it] || { n: l.n, ru: l.ru, desc: '' }, l.o), g = n ? nutGuests(T(), l.seat) : []; return g.length ? { n, g, key: nutKey(l, g, n), ok: T().asked[nutKey(l, g, n)] } : null; };
@@ -91,7 +91,7 @@ const nutCard = (l, x) => `<div class="nw ${x.n[0]}">Гость ${x.g.join(', ')
 function nutCheck(ids) { const l = T().lines.find(l => ids.includes(l.id) && nutLine(l) && !nutLine(l).ok); if (!l) return; sheet('Стоп, аллергия', nutCard(l, nutLine(l)), `<button class="no" data-a="nutdel" data-v="${l.id}">Убрать блюдо</button><button data-a="nutok" data-v="${l.id}">Кухня сказала: можно</button>`, { nut: ids }); }
 const nice = c => c.replace(/^T7 /, 'Table7: ');
 function gridHtml() {
-  if (ui.q != null) { const w = words(ui.q); if (!w.length) return '<div class="em">Ищи по названию или составу: «креветки», «гиннесс», «халапеньо».</div>';
+  if (ui.q != null) { const w = words(ui.q); if (!w.length) return '<div class="em">Ищи по названию или составу: «креветки», «мохито», «халапеньо».</div>';
     const r = ITEMS.filter(i => w.every(k => i.find.some(f => f.startsWith(k) || near(f, k) < 2)));
     return (r.length ? `<div class="fill" style="min-height:0">${r.map(card).join('')}</div>` : '<div class="em">В меню такого нет.</div>') + `<button data-a="own" style="width:100%;margin-top:8px">Добавить «${E(ui.q)}» вручную</button>`; }
   if (ui.cat) return `<div class="fill">${(ui.cat === '*' ? top12() : ITEMS.filter(i => i.st === ui.grp && i.cat === ui.cat)).map(card).join('')}</div>`;
@@ -241,7 +241,7 @@ function settings() {
 
 // ---------- диктовка ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, want = false, base = '', D = null, picks = {};
-function say() { picks = {}; D = null; sheet('Диктуй заказ', `<textarea id="say" placeholder="${ui.v === 'floor' ? 'Стол 5, трое. Первый цезарь с курицей и гиннесс 0,5, второй…' : 'Первый цезарь с курицей и гиннесс 0,5. Второму английский бургер без лука. На всех гренки.'}"></textarea><p id="hint"></p><div id="res"></div>`, `<button class="mic" data-a="rec" id="rec">${ic('mic')}Говорить</button><button class="go" data-a="commit" id="commit" disabled>Добавить</button>`, { say: 1 }); if (SR) startRec(); else kb(); }
+function say() { picks = {}; D = null; sheet('Диктуй заказ', `<textarea id="say" placeholder="${ui.v === 'floor' ? 'Стол 5, трое. Первый цезарь с курицей и светлое 0,5, второй…' : 'Первый цезарь с курицей и светлое 0,5. Второму чикен бургер без лука. На всех гренки.'}"></textarea><p id="hint"></p><div id="res"></div>`, `<button class="mic" data-a="rec" id="rec">${ic('mic')}Говорить</button><button class="go" data-a="commit" id="commit" disabled>Добавить</button>`, { say: 1 }); if (SR) startRec(); else kb(); }
 function kb(m) { const h = $('#hint'); if (h) h.textContent = (m ? m + ' ' : '') + 'Нажми на поле и включи микрофон на клавиатуре телефона.'; $('#say')?.focus(); }
 function recUi() { const b = $('#rec'); if (b) { b.className = 'mic' + (want ? ' rec' : ''); b.innerHTML = ic('mic') + (want ? 'Стоп' : 'Говорить'); } }
 function startRec() {

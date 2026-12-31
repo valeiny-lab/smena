@@ -48,7 +48,8 @@ const ordOf = w => { const m = w.match(/^(\d{1,2})-?(й|я|е|му|ый|ой|г�
 
 function tokenize(s) {
   s = ' ' + s.toLowerCase().replace(/ё/g, 'е') + ' ';
-  s = s.replace(/(^|[^\d])0[.,]?(33|75|15|5|3)(?=\D)(\s*(л|литра|l)(?=[\s,.]))?/g, '$1 §0,$2 ')
+  s = s.replace(/двадцать четыре(?![а-я])/g, '24').replace(/(^|\s)(восемьсот|800)(\s*(г|гр|грамм[а-я]*))?(?=[\s,.])/g, ' §0,8 ').replace(/(^|\s)(четыреста|400)(\s*(г|гр|грамм[а-я]*))?(?=[\s,.])/g, ' §0,4 ');
+  s = s.replace(/(^|[^\d])0[.,]?(33|75|15|5|3|4|8)(?=\D)(\s*(л|литра|l|кг|kg|кило|килограмма?)(?=[\s,.]))?/g, '$1 §0,$2 ')
     .replace(/ноль\s*(целых\s*)?(тридцать три|33)(?![а-я\d])/g, ' §0,33 ').replace(/ноль\s*(целых\s*)?(семьдесят пять|75)(?![а-я\d])/g, ' §0,75 ')
     .replace(/(^|\s)бокал(а|ов|у|ом|ы|чик|чика)?(?=[\s,.])/g, ' §Glass ').replace(/(^|\s)бутыл(ка|ки|ку|кой|ок|очка|очку)(?=[\s,.])/g, ' §Bottle ')
     .replace(/ноль\s*(целых\s*)?(пять|5)(?![а-я])/g, ' §0,5 ').replace(/ноль\s*(целых\s*)?(три|3)(?![а-я])/g, ' §0,3 ')
@@ -109,9 +110,11 @@ function parseOrder(text, ix, OPTS, seat = 0) {
   const setSize = (l, z) => {
     // «бутылка поретти»: у того же пива есть отдельная бутылочная позиция
     const it = l.cands[0], n = it.vs.length, bot = z === 'Bottle' && l.cands.length === 1 && ix.al.find(a => a.it.n === it.n + ' bottle'); if (bot) { l.cands = [bot.it]; l.v = 0; return true; } if (l.v != null || n < 2) return false;
-    const i = z === 'max' ? n - 1 : z === 'min' ? 0 : it.vs.findIndex(v => v[0] === (v[0] === 'Glass' || v[0] === 'Bottle' ? { '0,15': 'Glass', '0,75': 'Bottle' }[z] || z : z === '0,3' ? '0,33' : z));
+    const i = z === 'max' ? n - 1 : z === 'min' ? 0 : it.vs.findIndex(v => v[0] === (v[0] === 'Glass' || v[0] === 'Bottle' ? { '0,15': 'Glass', '0,75': 'Bottle' }[z] || z : z === '0,3' ? '0,33' : z) || v[0] === z + ' kg');
     if (i < 0 || (/^m/.test(z) && !/^\d/.test(it.vs[0][0]))) return false; l.v = i; return true;
   };
+  // «16 крылышек» и «крылышки 16»: число значит размер порции, а не 16 порций
+  const pcs = (l, n) => { const i = l.cands.length === 1 && l.v == null ? l.cands[0].vs.findIndex(v => v[0] === n + ' pcs') : -1; if (i < 0) return false; l.v = i; return true; };
   const flush = () => { if (qty && last && !last.q) { last.qty = qty; last.q = 1; } qty = 0; };
   // «два бургера, один без лука»: пожелание только одной порции
   const addNote = s => { let L = clause || last; if (!L) { note = s; return; }
@@ -169,10 +172,10 @@ function parseOrder(text, ix, OPTS, seat = 0) {
       // «стейк филе миньон»: общее слово и сразу точное название
       if (clause && clause.cands.length > 1 && hit.hits.every(h => clause.cands.includes(h.it)) && hit.hits.length < clause.cands.length) { const p = R.lines.pop(); if (!qty && p.q) qty = p.qty; }
       last = clause = { seats: cur, qty: qty || 1, q: qty ? 1 : 0, cands: hit.hits.map(h => h.it), v: null, o: hit.hits.length === 1 ? hit.hits[0].o || null : null, note };
-      if (size) setSize(last, size); size = null;
+      if (last.q && pcs(last, last.qty)) { last.qty = 1; last.q = 0; } if (size) setSize(last, size); size = null;
       qty = 0; note = ''; fresh = false; R.lines.push(last); i = hit.n; continue;
     }
-    const n = numOf(w); if (n) { flush(); qty = n; i++; continue; }
+    const n = numOf(w); if (n && clause && pcs(clause, n)) { i++; continue; } if (n) { flush(); qty = n; i++; continue; }
     if (!t.stop && w.length > 1) R.unknown.push(w);
     i++;
   }
